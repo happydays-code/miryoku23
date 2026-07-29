@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>魅力タイプ診断アプリ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-pink-50 min-h-screen p-6 md:p-12">
+    <div id="app" class="max-w-4xl mx-auto bg-white p-8 md:p-10 rounded-3xl shadow-xl border-4 border-pink-100">
+        <h1 class="text-4xl md:text-5xl font-bold mb-6 text-center text-pink-600">✨ 魅力タイプ診断 ✨</h1>
+        
+        <!-- 進捗バー -->
+        <div id="progress-container" class="mb-10">
+            <div class="flex justify-between text-sm text-pink-500 font-bold mb-2">
+                <span>全体の進み具合</span>
+                <span id="progress-text">0 / 50問</span>
+            </div>
+            <div class="w-full bg-pink-100 rounded-full h-4">
+                <div id="progress-bar" class="bg-pink-500 h-4 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <div id="quiz-container"></div>
+
+        <!-- ナビゲーションボタン -->
+        <div id="nav-container" class="flex justify-between mt-10 gap-4">
+            <button id="prev-btn" class="hidden flex-1 bg-gray-200 text-gray-700 py-4 rounded-full font-bold text-lg hover:bg-gray-300 transition">戻る</button>
+            <button id="next-btn" class="flex-1 bg-pink-500 text-white py-4 rounded-full font-bold text-lg hover:bg-pink-600 transition">次へ</button>
+            <button id="calc-btn" class="hidden flex-1 bg-pink-600 text-white py-4 rounded-full font-bold text-lg hover:bg-pink-700 transition">診断結果を見る！</button>
+        </div>
+        
+        <div id="result-container" class="hidden mt-12 p-8 bg-white rounded-3xl border-4 border-pink-200">
+            <h2 class="text-3xl font-bold mb-8 text-center text-pink-700">診断結果</h2>
+            <div id="chart-container" class="flex justify-center mb-8"></div>
+            <div id="score-details" class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 text-center text-lg"></div>
+            <div id="summary-container" class="mt-8 p-8 bg-pink-50 rounded-2xl border-2 border-pink-200"></div>
+        </div>
+        
+        <button id="reset-btn" class="hidden w-full mt-6 bg-gray-400 text-white py-4 rounded-full font-bold text-lg hover:bg-gray-500 transition">もう一度診断する</button>
+        <div class="text-center text-gray-400 text-sm mt-12">
+            <p>出典：魅力覚醒講座</p>
+            <p>事務局から作成許可あり、非公式</p>
+            <p class="mt-2">アプリ制作：21期 青木メグ</p>
+        </div>
+    </div>
+
+    <script>
+        const categories = [
+            { name: "王様", color: "#ef4444", url: "https://megu-aoki.com/p/r/9Rpg7rOm", description: "自分自身を発揮するのが大好き。自分の意思で行動する、独自の世界観を作り上げる、人に影響を与える。<br><br><span class='text-gray-600'>芸能人、会社経営者、コンサルタント、営業、起業家、フリーランスなど</span>", scores: [[1, 3, 6, 10], [0, 2, 5, 9], [1, 5, 9, 12], [1, 4, 7, 11], [1, 3, 6, 10], [1, 3, 6, 10], [1, 3, 6, 10], [0, 2, 5, 9], [0, 2, 5, 9], [1, 5, 8, 12]] },
+            { name: "子供", color: "#eab308", url: "https://megu-aoki.com/p/r/wkLQQqZG", description: "自由に楽しくセンスを発揮するのが大好き。気分や直感で動く。自由と楽しさを追求する。新しいものを生み出す。<br><br><span class='text-gray-600'>サービス業、クリエイター、企画職、技術職、本能的な仕事など（食、性）</span>", scores: [[1, 3, 6, 10], [0, 2, 5, 9], [1, 3, 6, 9], [1, 3, 6, 10], [1, 3, 6, 10], [1, 3, 6, 10], [1, 3, 6, 10], [0, 2, 4, 8], [0, 2, 4, 8], [1, 4, 7, 11]] },
+            { name: "貴族", color: "#a855f7", url: "https://megu-aoki.com/p/r/nYUF5rnP", description: "信頼する相手と心地よい環境にいるのが大好き。好きな人との親密な信頼関係を築き、濃い人脈とサービス精神を活かす。<br><br><span class='text-gray-600'>会社員、営業、サービス業、サポート業、投資家、カウンセラーなど</span>", scores: [[0, 2, 4, 8], [1, 3, 5, 9], [1, 3, 5, 9], [1, 3, 5, 9], [0, 2, 4, 8], [1, 3, 5, 9], [1, 2, 4, 8], [1, 3, 5, 9], [1, 3, 5, 9], [1, 4, 7, 11]] },
+            { name: "社長", color: "#22c55e", url: "https://megu-aoki.com/p/r/t82r3gpT", description: "ニーズに応え大きな物事を実現するのが大好き。目上の人に認められる。チームを動かす。人に影響を与える。<br><br><span class='text-gray-600'>社長、会社員、会社役員、管理職、公務員、議員、法律関係など</span>", scores: [[1, 4, 7, 11], [1, 3, 6, 10], [1, 4, 7, 11], [1, 3, 6, 10], [1, 3, 6, 10], [1, 3, 6, 10], [1, 4, 7, 11], [0, 2, 5, 9], [1, 3, 6, 10], [1, 4, 7, 11]] },
+            { name: "学者", color: "#3b82f6", url: "https://megu-aoki.com/p/r/ERUw2iNH", description: "自己成長と目標達成、学習が大好き。自分の興味がある学びに没頭し深められる。欲しい結果を出せる。<br><br><span class='text-gray-600'>研究職、資格職、調査や分析、講師、カウンセラー、占い師、作家など</span>", scores: [[0, 2, 4, 8], [1, 3, 6, 9], [1, 3, 6, 9], [1, 4, 7, 11], [1, 3, 6, 9], [1, 3, 6, 9], [1, 3, 6, 9], [1, 3, 6, 9], [1, 3, 6, 9], [1, 3, 6, 10]] }
+        ];
+
+        const questions = [
+            ["自分の「こうしたい」というアイデアや意見がどんどん出てくる", "プライドが高く、負けず嫌いである", "自分のわがままが原因で、人とトラブルになったことがある", "人から嫉妬されたり、嫌われたりすることが多い", "人から自分だけ特別扱いを受けることが多い", "目立ちたがり屋的⼈を見るとザワザワする", "芸能人やアイドルなど、人前に出る仕事に憧れがある、もしくは就いている", "顔やスタイルなどの外見を褒められることが、他の人と比べて多い", "自分の中に、独自の美意識や世界観がある", "よく自撮りをする"],
+            ["つい面白いことを言いたくなってしまう", "予定をキッチリ立てるよりも、その時の気分でやることを決めたい", "責任がある仕事や、出世にはあまり興味がない", "旅行の計画などは自分で決めるより人が決めてくれたほうが楽だ", "自分の意思で、何かしらの創作活動をしていたことがある", "真面目に働いていない。もしくは真面目働かない人を見るとザワザワする", "アーティストやデザイナーなどセンスを活かす仕事に憧れる、もしくは就いている", "独特だとか変わっていると言われることが、他の人と比べて多い", "人に怒られることが何よりも苦手で、怒っている人を見るのもイヤ", "活字よりも映像や音楽が好きだ"],
+            ["自分は人に影響されやすいと感じる", "作り込まれた世界観があるものに惹かれる", "サービス精神が旺盛である", "自分が好きになった人には大体好かれる", "狭く深い関係性の人とだけと時間を過ごしたい", "人の輪を乱すような人を見るとザワザワする", "セレブ婚やパートナーシップに憧れがある、もしくはしている", "センスを褒められることが、他の人と比べて多い", "自分の意見を押し通すよりも人に合わせることが多い", "リーダーシップを取ることや目立つことには興味がない"],
+            ["尊敬する人の中に、歴史上の人物や起業家など「世界を変えた」人がいる", "人生とは何かを成し遂げるものだと思っている", "学級委員や生徒会や部長などのリーダー格に自ら名乗り出たことがある", "人に正論をぶつけてトラブルになることがある", "上下関係や役割がはっきりしている人間関係の中にいると落ち着く", "自己肯定感が低い人を見るとザワザワする", "経営者や政治家、何かの代表など、名前が残る仕事に憧れがある", "仕事っぷりを褒められることが、他の人と比べて多い", "勝ち負けや目標があるほうが燃える", "好きだけど人に評価されないことより、人に評価されることがしたい"],
+            ["自分が興味を持ったことに対してはとことん深く調べる", "一人で何かに没頭している時間が一番幸せだ", "何かを選ぶときはしっかりリサーチと比較検討してから決める", "見えない壁がある、人に一線を越えさせないと言われることがある", "具体的な目標を立て、地道に努力して実現した経験がある", "目標を決めるときは選択肢の中のトップを狙うことが多い", "自分の成長を自分自身で感じるときが一番うれしい", "知識量を褒められることが、他の人と比べて多い", "何か思いついてもすぐに行動には移さずじっくり検討する", "ニュースなどの他人の話には、あまり興味がない"]
+        ];
+
+        let currentPage = 0;
+        const answers = Array.from({ length: 5 }, () => Array(10).fill(null));
+
+        function updateProgress() {
+            const totalQuestions = 50;
+            let answeredCount = 0;
+            answers.forEach(cat => cat.forEach(ans => { if (ans !== null) answeredCount++; }));
+            const percentage = (answeredCount / totalQuestions) * 100;
+            document.getElementById('progress-bar').style.width = percentage + "%";
+            document.getElementById('progress-text').innerText = answeredCount + " / " + totalQuestions + "問";
+        }
+
+        function renderPage() {
+            const container = document.getElementById('quiz-container');
+            container.innerHTML = `<h2 class="text-3xl font-bold mb-8 text-pink-500 border-b-4 border-pink-200 pb-4">🌸 ${currentPage + 1}ページ目：${categories[currentPage].name}</h2>`;
+            
+            questions[currentPage].forEach((q, qIdx) => {
+                const qDiv = document.createElement('div');
+                qDiv.className = "mb-8 p-6 bg-pink-50 rounded-3xl shadow-sm";
+                const num = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩"][qIdx];
+                qDiv.innerHTML = `
+                    <p class="mb-5 text-lg text-gray-800 leading-relaxed font-medium">
+                        <span class="font-bold text-pink-600 mr-2">${num}</span>${q}
+                    </p>
+                    <div class="flex gap-6 flex-wrap">
+                        ${[0, 1, 2, 3].map(i => `
+                            <label class="flex items-center text-lg font-semibold cursor-pointer text-gray-700">
+                                <input type="radio" name="q-${currentPage}-${qIdx}" value="${categories[currentPage].scores[qIdx][i]}" ${answers[currentPage][qIdx] === i ? 'checked' : ''} class="w-6 h-6 mr-3 accent-pink-500">
+                                ${["全然ない", "あまりない", "割とそう", "かなりそう"][i]}
+                            </label>
+                        `).join('')}
+                    </div>
+                `;
+                qDiv.querySelectorAll('input').forEach((input, i) => {
+                    input.addEventListener('change', () => {
+                        answers[currentPage][qIdx] = i;
+                        updateProgress();
+                    });
+                });
+                container.appendChild(qDiv);
+            });
+
+            document.getElementById('prev-btn').classList.toggle('hidden', currentPage === 0);
+            document.getElementById('next-btn').classList.toggle('hidden', currentPage === 4);
+            document.getElementById('calc-btn').classList.toggle('hidden', currentPage !== 4);
+        }
+
+        document.getElementById('next-btn').addEventListener('click', () => {
+            if (currentPage < 4) { currentPage++; renderPage(); window.scrollTo(0, 0); }
+        });
+
+        document.getElementById('prev-btn').addEventListener('click', () => {
+            if (currentPage > 0) { currentPage--; renderPage(); window.scrollTo(0, 0); }
+        });
+
+        document.getElementById('calc-btn').addEventListener('click', () => {
+            let results = [];
+            let totalScore = 0;
+            categories.forEach((cat, cIdx) => {
+                let score = 0;
+                questions[cIdx].forEach((q, qIdx) => {
+                    const ansIdx = answers[cIdx][qIdx];
+                    if (ansIdx !== null) score += cat.scores[qIdx][ansIdx];
+                });
+                results.push({ name: cat.name, color: cat.color, score: score, description: cat.description, url: cat.url });
+                totalScore += score;
+            });
+            
+            let currentAngle = 0;
+            let svg = `<svg viewBox="0 0 100 100" class="w-64 h-64 mx-auto filter drop-shadow-lg">`;
+            
+            categories.forEach((cat) => {
+                const r = results.find(res => res.name === cat.name);
+                const percent = totalScore > 0 ? (r.score / totalScore) : 0;
+                const angle = percent * 360;
+                if (angle > 0) {
+                    const x1 = 50 + 40 * Math.cos(Math.PI * currentAngle / 180);
+                    const y1 = 50 + 40 * Math.sin(Math.PI * currentAngle / 180);
+                    const x2 = 50 + 40 * Math.cos(Math.PI * (currentAngle + angle) / 180);
+                    const y2 = 50 + 40 * Math.sin(Math.PI * (currentAngle + angle) / 180);
+                    const largeArc = angle > 180 ? 1 : 0;
+                    svg += `<path d="M50 50 L${x1} ${y1} A40 40 0 ${largeArc} 1 ${x2} ${y2} Z" fill="${cat.color}" stroke="white" stroke-width="0.5" />`;
+                    currentAngle += angle;
+                }
+            });
+            svg += `</svg>`;
+            
+            results.sort((a, b) => b.score - a.score);
+            const maxType = results[0];
+            const minType = results[results.length - 1];
+
+            document.getElementById('chart-container').innerHTML = svg;
+            document.getElementById('score-details').innerHTML = results.map((r) => 
+                `<p class="font-bold text-lg" style="color: ${r.color}">● ${r.name}: ${r.score}点</p>`
+            ).join('');
+            
+            document.getElementById('summary-container').innerHTML = `
+                <div class="mb-6 text-center">
+                    <h3 class="text-3xl font-bold text-pink-600 mb-6">🌟 一番強い魅力: ${maxType.name} 🌟</h3>
+                    <div class="bg-yellow-50 p-8 rounded-3xl border-2 border-yellow-200 shadow-inner mb-8 relative">
+                        <div class="absolute -top-4 left-1/2 -ml-3 w-6 h-6 bg-yellow-200 rounded-full"></div>
+                        <p class="text-gray-800 text-lg leading-relaxed text-left">${maxType.description}</p>
+                    </div>
+                    <p class="text-pink-500 font-bold text-xl mb-6">この画像をスクショしてSNSでシェアしてみてね♪</p>
+                    <a href="${maxType.url}" target="_blank" class="block w-full bg-pink-600 text-white py-6 rounded-full font-bold text-xl hover:bg-pink-700 transition shadow-md animate-float">
+                        ＼才能を活かす♪行動へ／<br>
+                        <span class="text-2xl">無料で「<span class="text-3xl font-black">完全レポート</span>」を受け取る</span>
+                    </a>
+                    <p class="text-gray-500 text-sm mt-3">レポートは常に更新されています♪</p>
+                </div>
+                
+                <div class="mt-12 p-6 bg-white border-2 border-pink-200 rounded-3xl text-center">
+                    <div class="flex items-center justify-center gap-4 mb-4">
+                        <svg class="w-16 h-16" viewBox="0 0 100 100">
+                             <circle cx="50" cy="40" r="30" fill="#FCE7F3" />
+                             <path d="M40 70 Q50 90 60 70" stroke="#DB2777" stroke-width="4" fill="none" />
+                             <circle cx="40" cy="35" r="5" fill="#DB2777" />
+                             <circle cx="60" cy="35" r="5" fill="#DB2777" />
+                        </svg>
+                        <div class="text-left">
+                            <p class="font-bold text-pink-600 text-lg">アプリ作成のヒント</p>
+                            <p class="text-sm text-gray-600">自分でも作ってみたいならこちら！</p>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-pink-50 p-6 rounded-2xl border-2 border-pink-100 mb-6">
+                        <p class="text-pink-800 font-bold text-lg mb-4">★AIテンプレート付きだから、ゼロから悩まず始められます。初心者でもこのレベルのアプリを完成まで作れます。<br>★通常69,800円の「アプリ完成キット」<br>この画面から限定<span class="text-3xl font-black text-red-500">14,800円</span>（税込）</p>
+                    </div>
+                    
+                    <a href="https://megu-aoki.com/p/r/ECT3ibxF" target="_blank" class="block w-full bg-pink-500 text-white py-5 rounded-full font-bold text-xl hover:bg-pink-600 transition shadow-lg animate-float">
+                        このアプリを自分でも作る
+                    </a>
+                </div>
+                
+                <div class="text-center text-gray-500 pt-6 border-t-2 border-pink-100 text-base">
+                    <p>一番薄い魅力: ${minType.name} (${minType.score}点)</p>
+                </div>
+            `;
+            
+            document.getElementById('result-container').classList.remove('hidden');
+            document.getElementById('reset-btn').classList.remove('hidden');
+            document.getElementById('progress-container').classList.add('hidden');
+            document.getElementById('nav-container').classList.add('hidden');
+            document.getElementById('quiz-container').classList.add('hidden');
+            window.scrollTo(0, document.body.scrollHeight);
+        });
+
+        document.getElementById('reset-btn').addEventListener('click', () => {
+            answers.forEach((cat, i) => answers[i].fill(null));
+            currentPage = 0;
+            document.getElementById('result-container').classList.add('hidden');
+            document.getElementById('reset-btn').classList.add('hidden');
+            document.getElementById('progress-container').classList.remove('hidden');
+            document.getElementById('nav-container').classList.remove('hidden');
+            document.getElementById('quiz-container').classList.remove('hidden');
+            updateProgress();
+            renderPage();
+            window.scrollTo(0, 0);
+        });
+
+        renderPage();
+    </script>
+</body>
+</html>
